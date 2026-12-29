@@ -75,7 +75,8 @@ export async function api(path, body) {
     renderMe();
   }
   if (!res.ok) {
-    const err = new Error(data.error || t("err.network"));
+    // 서버가 오류 글을 못 보냈으면(시간 초과, 너무 큰 사진 등) 화면 코드라도 붙여서 원인을 알 수 있게
+    const err = new Error(data.error || `${t("err.network")} (HTTP ${res.status})`);
     throw err;
   }
   return data;
