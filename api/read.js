@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   if (!user) return;
   // 사진 읽기는 차감하지 않지만, 남은 문제가 없으면 미리 막는다.
   if ((await creditsOf(user)) === 0) return noCredits(res);
-  const { image, mediaType } = req.body || {};
+  const { image, mediaType, marked } = req.body || {};
   if (typeof image !== "string" || !TYPES.includes(mediaType) || image.length > MAX_BASE64) {
     return res.status(400).json({ error: say(req, "badPhoto") });
   }
@@ -75,7 +75,7 @@ export default async function handler(req, res) {
           role: "user",
           content: [
             { type: "image", source: { type: "base64", media_type: mediaType, data: image } },
-            { type: "text", text: lang === "en" ? "Copy the math problem in this photo." : "이 사진의 수학 문제를 옮겨 줘." },
+            { type: "text", text: marked ? MARKED_ASK[lang === "en" ? "en" : "ko"] : lang === "en" ? "Copy the math problem in this photo." : "이 사진의 수학 문제를 옮겨 줘." },
           ],
         },
       ],
@@ -85,6 +85,12 @@ export default async function handler(req, res) {
     sendError(res, err);
   }
 }
+
+// 학생이 원하는 문제만 노랗게 칠해서 그 둘레만 잘라 보냈을 때
+const MARKED_ASK = {
+  ko: "학생이 풀고 싶은 문제를 노란 형광펜으로 칠했어. 칠한 문제 하나만 옮겨 줘. 칠한 곳이 문제 일부만 덮고 있어도 그 문제의 글, 보기, 그림을 빠짐없이 옮겨. 사진 가장자리에 잘려 보이는 다른 문제나 칠하지 않은 문제는 옮기지 마. 학생이 여러 문제를 칠했으면 칠한 문제만 각각 옮겨.",
+  en: "The student colored the problem they want with a yellow highlighter. Copy only the highlighted problem. Even if the highlight covers just part of it, copy that problem's full text, answer choices and figure. Do not copy other problems cut off at the edges or problems that are not highlighted. If the student highlighted several problems, copy only those.",
+};
 
 const MOCK_EN = {
   problems: [

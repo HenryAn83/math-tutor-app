@@ -85,7 +85,7 @@ export async function api(path, body) {
 
 // 폰 사진은 크니까 긴 쪽 1568px JPEG로 줄인다(읽기에는 충분, 전송은 빠르게).
 async function shrink(file) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const bitmap = file instanceof ImageBitmap ? file : await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, 1568 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
@@ -99,16 +99,159 @@ async function onPhoto(event) {
   const file = event.target.files?.[0];
   event.target.value = "";
   if (!file) return;
-  await readPhoto(file);
+  await markPhoto(file);
 }
 
-async function readPhoto(file) {
+// ---------- 원하는 문제만 칠하기 ----------
+// 구글 번역 카메라처럼: 찍은 사진 위에 손가락으로 형광펜처럼 칠하면, 칠한 곳 둘레만 잘라서(+노란 칠 그대로) 읽는다.
+// 잘라 보내니 그 문제가 더 크게(선명하게) 보이고, 옆 문제와 헷갈리지 않는다. 사진은 여전히 폰 밖에 저장하지 않는다.
+
+const mark = { bitmap: null, scale: 1, painted: null, drawing: false, last: null };
+const MARK_BRUSH = 26; // 화면에서 보이는 붓 굵기(px)
+
+async function markPhoto(file) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    goStart();
+    return toast(t("photo.bad"));
+  }
+  mark.bitmap = bitmap;
+  show("mark");
+  layoutMark();
+}
+
+// 사진이 화면 폭과 (버튼을 뺀) 높이 안에 다 들어가게 그린다
+function layoutMark() {
+  const bmp = mark.bitmap;
+  if (!bmp) return;
+  const stage = $("mark-stage");
+  const maxW = stage.parentElement.clientWidth;
+  const maxH = Math.max(260, window.innerHeight - 340);
+  const scale = Math.min(maxW / bmp.width, maxH / bmp.height);
+  const w = Math.round(bmp.width * scale);
+  const h = Math.round(bmp.height * scale);
+  const dpr = window.devicePixelRatio || 1;
+  mark.scale = scale;
+  for (const id of ["mark-photo", "mark-paint"]) {
+    const c = $(id);
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    c.style.width = `${w}px`;
+    c.style.height = `${h}px`;
+  }
+  $("mark-photo").getContext("2d").drawImage(bmp, 0, 0, w * dpr, h * dpr);
+  clearMark();
+}
+
+function clearMark() {
+  const c = $("mark-paint");
+  c.getContext("2d").clearRect(0, 0, c.width, c.height);
+  mark.painted = null; // 칠한 곳 테두리(화면 px): {x1, y1, x2, y2}
+}
+
+function markPoint(e) {
+  const r = $("mark-paint").getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+function paintTo(p) {
+  const c = $("mark-paint");
+  const ctx = c.getContext("2d");
+  const dpr = c.width / parseFloat(c.style.width);
+  const from = mark.last || p;
+  ctx.strokeStyle = "#ffd400";
+  ctx.lineWidth = MARK_BRUSH * dpr;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(from.x * dpr, from.y * dpr);
+  ctx.lineTo(p.x * dpr + 0.01, p.y * dpr);
+  ctx.stroke();
+  mark.last = p;
+  const half = MARK_BRUSH / 2;
+  const b = mark.painted || { x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+  mark.painted = {
+    x1: Math.min(b.x1, p.x - half),
+    y1: Math.min(b.y1, p.y - half),
+    x2: Math.max(b.x2, p.x + half),
+    y2: Math.max(b.y2, p.y + half),
+  };
+}
+
+{
+  const c = $("mark-paint");
+  c.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    c.setPointerCapture?.(e.pointerId);
+    mark.drawing = true;
+    mark.last = null;
+    paintTo(markPoint(e));
+  });
+  c.addEventListener("pointermove", (e) => {
+    if (!mark.drawing) return;
+    e.preventDefault();
+    paintTo(markPoint(e));
+  });
+  const end = () => {
+    mark.drawing = false;
+    mark.last = null;
+  };
+  c.addEventListener("pointerup", end);
+  c.addEventListener("pointercancel", end);
+  window.addEventListener("resize", () => {
+    if (!$("screen-mark").hidden && !mark.painted) layoutMark();
+  });
+}
+
+// 칠한 곳 둘레를 넉넉히 잘라 낸다. 문제 글이 칠한 곳 아래로 이어지는 일이 많아서 아래쪽은 더 넉넉히.
+// 잘라 낸 사진에도 노란 칠을 옅게 남겨서, AI가 "칠한 문제"를 확실히 알게 한다.
+function markedImage() {
+  const bmp = mark.bitmap;
+  const s = mark.scale;
+  const b = mark.painted;
+  const W = bmp.width;
+  const H = bmp.height;
+  const x1 = Math.max(0, b.x1 / s - W * 0.06);
+  const x2 = Math.min(W, b.x2 / s + W * 0.06);
+  const y1 = Math.max(0, b.y1 / s - H * 0.05);
+  const y2 = Math.min(H, b.y2 / s + H * 0.12);
+  const cw = x2 - x1;
+  const ch = y2 - y1;
+  const out = Math.min(1, 1568 / Math.max(cw, ch));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(cw * out));
+  canvas.height = Math.max(1, Math.round(ch * out));
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(bmp, x1, y1, cw, ch, 0, 0, canvas.width, canvas.height);
+  // 형광펜처럼: 곱하기로 겹쳐서 글씨는 검게 그대로, 바탕만 노랗게
+  const paint = $("mark-paint");
+  const pr = paint.width / parseFloat(paint.style.width); // 칠 캔버스 px / 화면 px
+  ctx.globalAlpha = 0.45;
+  ctx.globalCompositeOperation = "multiply";
+  ctx.drawImage(paint, x1 * s * pr, y1 * s * pr, cw * s * pr, ch * s * pr, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.88).split(",")[1];
+}
+
+$("btn-mark-clear").onclick = clearMark;
+$("btn-mark-retake").onclick = () => {
+  mark.bitmap = null;
+  goStart();
+};
+$("btn-mark-all").onclick = () => readPhoto(mark.bitmap, false);
+$("btn-mark-go").onclick = () => {
+  if (!mark.painted) return toast(t("mark.needPaint"));
+  readPhoto(mark.bitmap, true);
+};
+
+// source: 사진 파일이나 이미 연 사진(ImageBitmap). marked면 칠한 곳만 잘라서 보낸다.
+async function readPhoto(source, marked = false) {
   wait(t("wait.read"), t("wait.readSub"));
   try {
-    const image = await shrink(file).catch(() => {
+    const image = await (marked ? Promise.resolve().then(markedImage) : shrink(source)).catch(() => {
       throw new Error(t("photo.bad"));
     });
-    const result = await api("read", { image, mediaType: "image/jpeg" });
+    const result = await api("read", { image, mediaType: "image/jpeg", marked });
     if (!result.problems?.length) {
       goStart();
       toast(result.photo_tip || t("photo.none"));
@@ -195,7 +338,7 @@ async function snap() {
     }
     if (!blob) throw new Error(t("photo.bad"));
     stopCamera();
-    await readPhoto(blob);
+    await markPhoto(blob);
   } catch (err) {
     toast(err.message);
   } finally {

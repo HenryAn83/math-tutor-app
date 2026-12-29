@@ -38,7 +38,7 @@
       </header>
       <div class="cam-view">
         <video id="cam-video" playsinline muted autoplay></video>
-        <div id="cam-guide" class="cam-guide" hidden><span data-i18n="cam.guide">문제 하나가 이 칸에 가득 차게</span></div>
+        <div id="cam-guide" class="cam-guide" hidden><span data-i18n="cam.guide">여러 문제가 찍혀도 괜찮아. 찍고 나서 원하는 문제만 칠하면 돼</span></div>
         <div id="cam-fallback" class="cam-fallback" hidden>
           <p id="cam-fallback-text" data-i18n="cam.noLive">아래 버튼을 눌러 문제를 찍어 줘.</p>
           <label class="btn primary big">
@@ -55,6 +55,22 @@
         <button id="btn-shutter" class="cam-shutter" type="button" aria-label="찍기" data-i18n-aria="cam.shoot"></button>
         <button id="btn-cam-type" class="cam-side" type="button"><span class="cam-icon">⌨️</span><span data-i18n="cam.type">직접 쓰기</span></button>
       </div>
+    </section>
+
+    <!-- 1-1. 원하는 문제만 칠하기: 찍은 사진 위에 손가락으로 형광펜처럼 칠한다 -->
+    <section id="screen-mark" class="screen mark" hidden>
+      <h2 data-i18n="mark.title">풀고 싶은 문제를 손가락으로 칠해 줘</h2>
+      <p class="sub" data-i18n="mark.sub">그림이 있으면 그림까지 같이 칠해 줘. 대충 칠해도 괜찮아.</p>
+      <div id="mark-stage" class="mark-stage">
+        <canvas id="mark-photo"></canvas>
+        <canvas id="mark-paint" class="mark-paint"></canvas>
+      </div>
+      <div class="row">
+        <button id="btn-mark-clear" class="btn" type="button" data-i18n="mark.clear">🧽 다시 칠하기</button>
+        <button id="btn-mark-retake" class="btn" type="button" data-i18n="mark.retake">📷 다시 찍기</button>
+      </div>
+      <button id="btn-mark-go" class="btn primary big" type="button" data-i18n="mark.go">칠한 문제 읽기</button>
+      <button id="btn-mark-all" class="btn link" type="button" data-i18n="mark.all">칠하지 않고 사진 전체 읽기</button>
     </section>
 
     <!-- 1. 시작 (메뉴) -->
