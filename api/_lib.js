@@ -52,10 +52,19 @@ export function sendError(res, err) {
     console.error("api error: db down", err.message);
     return res.status(503).json({ error: say(req, "dbDown") });
   }
-  console.error("api error:", err?.status || "", err?.name || "", err?.error?.error?.type || "");
-  const busy = err?.status === 429 || err?.status === 529;
+  const type = err?.error?.error?.type || "";
+  const detail = String(err?.error?.error?.message || err?.message || "").slice(0, 300);
+  console.error("api error:", err?.status || "", err?.name || "", type, detail);
+  // 어떤 문제인지 화면에서도 알 수 있게 짧은 코드를 붙인다(예: "AI-400"). 크레딧/키/모델 문제는 어른이 고칠 수 있게 따로 알려 준다.
+  const status = err?.status;
+  let key = "network";
+  if (status === 429 || status === 529 || type === "overloaded_error") key = "busy";
+  else if (/credit balance/i.test(detail)) key = "aiCredit";
+  else if (status === 401 || type === "authentication_error") key = "aiKey";
+  else if (status === 404 || type === "not_found_error") key = "aiModel";
+  const code = status ? `AI-${status}` : (err?.name || "ERR").slice(0, 24);
   res.status(500).json({
-    error: say(req, busy ? "busy" : "network"),
+    error: `${say(req, key)} (${code})`,
   });
 }
 
