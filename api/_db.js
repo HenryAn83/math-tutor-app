@@ -10,14 +10,26 @@ export const HAS_DB = Boolean(URL && TOKEN);
 // redis("GET", "key") 처럼 Redis 명령을 그대로 보낸다.
 export async function redis(...command) {
   if (!HAS_DB) return memory(command.map(String));
-  const res = await fetch(URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify(command.map(String)),
-  });
+  let res;
+  try {
+    res = await fetch(URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify(command.map(String)),
+    });
+  } catch (err) {
+    throw dbError(err?.cause?.code || err?.message || "fetch");
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.error) throw new Error("db: " + (data.error || res.status));
+  if (!res.ok || data.error) throw dbError(data.error || res.status);
   return data.result;
+}
+
+// 저장소에 닿지 않을 때(지워짐·주소/열쇠 바뀜·장애) 알아볼 수 있게 표시한다.
+function dbError(detail) {
+  const e = new Error("db: " + detail);
+  e.dbDown = true;
+  return e;
 }
 
 export async function getJSON(key) {

@@ -48,6 +48,10 @@ export function onlyPost(req, res) {
 export function sendError(res, err) {
   const req = res.req;
   if (err?.userFacing) return res.status(400).json({ error: say(req, err.key || err.message, err.vars) });
+  if (err?.dbDown) {
+    console.error("api error: db down", err.message);
+    return res.status(503).json({ error: say(req, "dbDown") });
+  }
   console.error("api error:", err?.status || "", err?.name || "", err?.error?.error?.type || "");
   const busy = err?.status === 429 || err?.status === 529;
   res.status(500).json({
