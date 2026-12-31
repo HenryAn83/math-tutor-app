@@ -421,9 +421,10 @@ function editProblem() {
 async function confirmProblem() {
   if (!$("problem-edit").hidden) state.problem = $("problem-edit").value.trim();
   if (!state.problem) return toast(t("confirm.empty"));
-  wait(t("wait.check"), t("wait.checkSub"));
+  const answerOnly = mode === "answer";
+  wait(t("wait.check"), t(answerOnly ? "wait.answerSub" : "wait.checkSub"));
   try {
-    const result = await api("check", { problem: state.problem, figure: figureLabels(state.figure) });
+    const result = await api("check", { problem: state.problem, figure: figureLabels(state.figure), answerOnly });
     state.sealed = result.sealed;
     if (me && result.credits !== undefined) {
       me.credits = result.credits;
@@ -433,6 +434,7 @@ async function confirmProblem() {
     state.id = newId();
     state.createdAt = Date.now();
     state.agree = result.agree;
+    if (answerOnly && result.solution) return showAnswer(result.solution);
     openChat();
     await sendToTutor();
   } catch (err) {
@@ -440,6 +442,107 @@ async function confirmProblem() {
     toast(err.message);
   }
 }
+
+// ---------- 2-A. 답만 보기 ----------
+// 질문 없이 풀이 과정과 답을 바로 보여 준다. 탭 선택은 이 폰이 기억한다.
+
+let mode = "tutor";
+try {
+  if (localStorage.getItem("solveMode") === "answer") mode = "answer";
+} catch {}
+
+function renderMode() {
+  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-selected", String(b.dataset.mode === mode));
+  $("btn-yes").textContent = t(mode === "answer" ? "confirm.yesAnswer" : "confirm.yes");
+}
+
+for (const b of document.querySelectorAll("[data-mode]")) {
+  b.onclick = () => {
+    mode = b.dataset.mode;
+    try {
+      localStorage.setItem("solveMode", mode);
+    } catch {}
+    renderMode();
+  };
+}
+renderMode();
+
+// "1. ...\n2. ..." 같은 풀이 글을 한 줄씩 나눈다
+function splitSteps(text) {
+  return String(text || "")
+    .split("\n")
+    .map((line) => line.replace(/^\s*(\d+[.)]|[-•])\s*/, "").trim())
+    .filter(Boolean);
+}
+
+function showAnswer(solution) {
+  $("ans-badge").textContent = t(solution.agree ? "chat.verified" : "ans.unverified");
+  $("ans-badge").className = "badge " + (solution.agree ? "ok" : "warn");
+  $("ans-problem").textContent = state.problem;
+  $("ans-figure").hidden = !state.figure;
+  $("ans-figure").replaceChildren(state.figure ? drawFigure(state.figure) : "");
+  $("ans-warn").hidden = solution.agree;
+  const list = $("ans-list");
+  list.innerHTML = "";
+  solution.solutions.forEach((s, i) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    const head = document.createElement("b");
+    head.textContent = solution.solutions.length > 1 ? t("ans.way", { n: i + 1 }) : t("note.steps");
+    const ol = document.createElement("ol");
+    ol.className = "ans-steps";
+    for (const step of splitSteps(s.steps)) {
+      const li = document.createElement("li");
+      li.textContent = step;
+      ol.append(li);
+    }
+    const answer = document.createElement("div");
+    answer.className = "ans-answer";
+    answer.textContent = `${t("note.answer")} ${s.answer || "?"}`;
+    card.append(head, ol, answer);
+    list.append(card);
+    if (s.key && solution.solutions.length === 1) {
+      const key = document.createElement("div");
+      key.className = "card key";
+      const kb = document.createElement("b");
+      kb.textContent = t("note.key");
+      const kd = document.createElement("div");
+      kd.textContent = s.key;
+      key.append(kb, kd);
+      list.append(key);
+    }
+  });
+  // 지난 문제에도 풀이 노트로 남긴다(이 폰 안에만). answerOnly 표시로 선생님과 푼 문제와 구분한다.
+  const first = solution.solutions[0] || {};
+  saveItem({
+    id: state.id,
+    createdAt: state.createdAt,
+    problem: state.problem,
+    agree: solution.agree,
+    answerOnly: true,
+    summary: {
+      title: "📄 " + state.problem.split("\n")[0].slice(0, 30),
+      steps: splitSteps(first.steps),
+      answer: solution.agree ? first.answer : `${first.answer} (${t("ans.unverified")})`,
+      key: first.key || "",
+      stuck: solution.agree ? "" : t("ans.differShort"),
+      finished: solution.agree,
+    },
+  });
+  state.id = ""; // 이 문제는 끝. 선생님이랑 풀기를 누르면 새 기록으로 시작한다
+  show("answer");
+}
+
+$("btn-ans-next").onclick = goStart;
+// 이미 잠가 둔 풀이로 대화를 시작하니 문제를 한 번 더 쓰지 않는다
+$("btn-ans-tutor").onclick = async () => {
+  if (soundOn) unlockSpeech();
+  state.messages = [];
+  state.id = newId();
+  state.createdAt = Date.now();
+  openChat();
+  await sendToTutor();
+};
 
 // ---------- 3. 대화 ----------
 

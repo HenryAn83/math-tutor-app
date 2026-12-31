@@ -47,6 +47,11 @@
           </label>
         </div>
       </div>
+      <!-- 풀이 방식 탭: 선생님과 대화 / 풀이와 답만 바로 보기. 이 폰이 기억한다 -->
+      <div class="mode-tabs cam-modes" role="tablist">
+        <button type="button" role="tab" data-mode="tutor" data-i18n="mode.tutor">💬 선생님이랑 풀기</button>
+        <button type="button" role="tab" data-mode="answer" data-i18n="mode.answer">📄 답만 보기</button>
+      </div>
       <div class="cam-bar">
         <label class="cam-side">
           <span class="cam-icon">🖼️</span><span data-i18n="cam.album">앨범</span>
@@ -116,6 +121,10 @@
 
     <!-- 3. 이렇게 읽었는데 맞아? -->
     <section id="screen-confirm" class="screen" hidden>
+      <div class="mode-tabs" role="tablist">
+        <button type="button" role="tab" data-mode="tutor" data-i18n="mode.tutor">💬 선생님이랑 풀기</button>
+        <button type="button" role="tab" data-mode="answer" data-i18n="mode.answer">📄 답만 보기</button>
+      </div>
       <h2 id="confirm-title">이렇게 읽었는데 맞아?</h2>
       <div id="choice-list" class="choices" hidden></div>
       <div id="problem-view" class="card problem"></div>
@@ -159,6 +168,20 @@
         <textarea id="chat-input" rows="1" placeholder="생각을 적어 봐" data-i18n-ph="chat.ph" enterkeyhint="send"></textarea>
         <button class="btn primary" type="submit" data-i18n="common.send">보내기</button>
       </form>
+    </section>
+
+    <!-- 4-A. 답만 보기: 질문 없이 풀이 과정과 답 -->
+    <section id="screen-answer" class="screen" hidden>
+      <h2><span data-i18n="ans.title">📄 풀이와 답</span> <span id="ans-badge" class="badge"></span></h2>
+      <details class="card">
+        <summary data-i18n="note.problem">📄 문제 보기</summary>
+        <div id="ans-problem" class="problem"></div>
+      </details>
+      <div id="ans-figure" class="card figure-box" hidden></div>
+      <p id="ans-warn" class="note" data-i18n="ans.differ" hidden>두 번 풀었는데 답이 서로 달랐어. 아래 풀이를 둘 다 보고 꼭 한 번 더 확인해 줘. 헷갈리면 선생님이랑 같이 풀자!</p>
+      <div id="ans-list"></div>
+      <button id="btn-ans-next" class="btn primary big" type="button" data-i18n="ans.next">📷 다음 문제</button>
+      <button id="btn-ans-tutor" class="btn" type="button" data-i18n="ans.tutor">💬 이해가 안 되면 선생님이랑 풀기</button>
     </section>
 
     <!-- 5. 지난 문제 목록 -->

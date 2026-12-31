@@ -215,3 +215,14 @@ button.cam-chip { cursor: pointer; }
 .mark-stage { position: relative; align-self: center; line-height: 0; border-radius: 10px; overflow: hidden; background: #000; }
 .mark-stage canvas { display: block; }
 .mark-paint { position: absolute; inset: 0; opacity: .45; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* 풀이 방식 탭(선생님이랑 풀기 / 답만 보기) */
+.mode-tabs { display: flex; gap: 4px; padding: 4px; background: var(--card, #fff); border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.mode-tabs button { flex: 1; border: 0; background: none; border-radius: 999px; padding: 8px 6px; font: inherit; font-size: 15px; font-weight: 600; color: inherit; opacity: .6; cursor: pointer; }
+.mode-tabs button[aria-selected="true"] { background: var(--primary, #4f6df5); color: #fff; opacity: 1; }
+.cam-modes { background: #000; box-shadow: none; border-radius: 0; padding: 10px 16px 0; justify-content: center; }
+.cam-modes button { flex: 0 1 auto; color: #fff; padding: 6px 14px; }
+.cam-modes button[aria-selected="true"] { background: rgba(255,255,255,.22); }
+.ans-steps { margin: 6px 0 10px; padding-left: 22px; }
+.ans-steps li { margin: 6px 0; }
+.ans-answer { font-size: 20px; font-weight: 700; margin-top: 6px; }
