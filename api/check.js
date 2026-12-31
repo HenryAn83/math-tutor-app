@@ -14,6 +14,8 @@ export default async function handler(req, res) {
   const problem = String(req.body?.problem || "").trim();
   // 화면에 다시 그린 그림이 있으면 그 안의 이름들(선생님이 ⟦선분 AB⟧로 짚을 수 있게)
   const figure = String(req.body?.figure || "").slice(0, 600);
+  // "📄 답만 보기" 탭: 대화 없이 풀이와 답을 바로 돌려준다(같은 두 번 풀기 결과를 그대로 보여 줌)
+  const answerOnly = req.body?.answerOnly === true;
   if (!problem || problem.length > MAX_PROBLEM) {
     return res.status(400).json({ error: say(req, "badProblem") });
   }
@@ -27,7 +29,7 @@ export default async function handler(req, res) {
   try {
     let check;
     if (MOCK) {
-      const s = { solvable: true, issue: "", final_answer: "x = 11", steps: "1. 3x - 6 = 2x + 5\n2. x = 11" };
+      const s = { solvable: true, issue: "", final_answer: "x = 11", steps: "1. 3x - 6 = 2x + 5\n2. x = 11", key_idea: "괄호를 먼저 풀고 x끼리 모은다" };
       check = { agree: !problem.includes("다름"), solutions: [s, { ...s, final_answer: "x = 1" }] };
     } else {
       const solveOnce = () =>
@@ -59,9 +61,17 @@ export default async function handler(req, res) {
     // 아이 화면에는 "확인됨/확인 필요"만 알려 준다.
     await countUse(user);
     const pid = crypto.randomBytes(8).toString("hex"); // 통계를 한 문제에 한 번만 남기려고
-    res.json({ agree: check.agree, sealed: seal({ problem, check, figure, user: user.id, pid, lang }), credits: await creditsOf(user) });
+    const out = { agree: check.agree, sealed: seal({ problem, check, figure, user: user.id, pid, lang }), credits: await creditsOf(user) };
+    if (answerOnly) out.solution = openSolution(check);
+    res.json(out);
   } catch (err) {
     await refundCredit(user).catch(() => {});
     sendError(res, err);
   }
+}
+
+// 두 번 푼 답이 같으면 하나만, 다르면 둘 다 보여 주고 화면에서 "확인 필요"라고 솔직히 말한다
+function openSolution({ agree, solutions = [] }) {
+  const pick = (s) => ({ answer: s?.final_answer || "", steps: s?.steps || s?.issue || "", key: s?.key_idea || "" });
+  return { agree: Boolean(agree), solutions: agree ? [pick(solutions[0])] : solutions.filter(Boolean).map(pick) };
 }

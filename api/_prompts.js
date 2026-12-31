@@ -147,6 +147,7 @@ const SOLVE_SYSTEM_KO = `너는 꼼꼼한 수학 선생님이다. 주어진 문�
 - 계산은 한 단계씩 검산한다. 그림 정보를 빠뜨리지 않는다.
 - 문제에 정보가 부족하거나 모순이 있으면 solvable을 false로 하고 issue에 이유를 적는다.
 - final_answer는 최종 답만 짧게(객관식이면 번호와 값 모두). steps는 핵심 풀이 단계를 번호 붙여 간단히.
+- key_idea는 이 문제를 푸는 열쇠가 되는 개념을 중학생이 다른 문제에도 쓸 수 있게 한 줄로(30자 안팎, 편한 반말). 예: "삼각형 세 각의 합은 180°", "괄호 앞 마이너스는 안의 부호를 모두 바꾼다"
 
 ${MATH_TEXT_RULES}`;
 
@@ -155,6 +156,7 @@ const SOLVE_SYSTEM_EN = `You are a careful math teacher. Solve the given problem
 - Check every calculation step. Do not miss any information from the figure.
 - If the problem is missing information or contradicts itself, set solvable to false and explain why in issue.
 - final_answer is only the short final answer (for multiple choice, both the letter/number and the value). steps lists the key solution steps, numbered and brief.
+- key_idea is the one concept that unlocks this problem, in one short line a student can reuse on other problems (about 8 words, casual). e.g. "The angles of a triangle add up to 180°"
 - Write in English.
 
 ${MATH_TEXT_RULES_EN}`;
@@ -168,8 +170,9 @@ export const SOLVE_SCHEMA = {
     issue: { type: "string" },
     final_answer: { type: "string" },
     steps: { type: "string" },
+    key_idea: { type: "string" },
   },
-  required: ["solvable", "issue", "final_answer", "steps"],
+  required: ["solvable", "issue", "final_answer", "steps", "key_idea"],
   additionalProperties: false,
 };
 
